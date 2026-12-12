@@ -1,36 +1,133 @@
-# B5-1 정보를 엄청 빠르게 찾아주는 작은 저장소 만들기
+# Mini Redis · B5-1
 
-코딧세이 AI 올인원 본과정 B5-1 미션 저장소입니다.
+터미널 한 세션에서 문자열을 저장하고, 사용 순서와 만료 시각에 따라 키가 사라지는 과정을 확인하는 프로그램이다. **Python 3.8 이상**만 필요하다. 서버를 띄우거나 파일을 읽고 쓰지 않는다. 종료하면 데이터가 사라진다.
 
-## 소재
-스마트팩토리·로봇을 소재로 삼는다. 설비·알람 코드 색인을 빠르게 찾아주는 작은 저장소를 만든다. 알람 코드를 키로 두고 만료 시간과 최근 사용 순서를 다룬다.
-미션 요구사항과 제약은 원문을 그대로 따르고, 소재는 데이터·예시·문구 범위에서만 바꾼다.
+설비 알람 코드를 키로 저장하는 상황에 빗대어, 자주 쓰는 항목과 기한이 지난 항목이 어떻게 처리되는지 살펴볼 수 있다.
 
-## 범위
-Python CLI Mini Redis·해시맵 체이닝·이중연결리스트 LRU·힙 TTL·dict/collections 사용 금지
+## 실행
 
-## 개발 환경
-Python 3.8 이상을 사용하는 CLI 프로그램입니다. 실행 환경을 준비한 뒤 실제 버전과 시작 명령을 기록합니다.
+저장소 루트에서 다음 명령을 실행한다.
 
-### 새 환경에서 준비
-
-Git을 설치한 뒤 새 기기에서 저장소를 받습니다.
-
-```bash
-git clone https://github.com/sarguments/b5-1-mini-redis.git
-cd b5-1-mini-redis
+```sh
+python3 mini_redis.py
 ```
 
-Python 3.8 이상을 설치한 뒤 저장소 루트에서 실행합니다. 가상환경은 기기마다 새로 만듭니다.
+`mini-redis>` 뒤에 한 줄씩 입력한다. 명령 이름은 대소문자를 구분하지 않지만 키와 값은 구분한다. 공백이 있거나 빈 문자열이면 큰따옴표로 감싼다. 따옴표 안에서 `\"`는 큰따옴표, `\\`는 역슬래시다. `exit`, `quit`, 입력 종료(Ctrl+D)로 끝낸다.
 
-```bash
-python3 --version
-python3 -m venv .venv
-.venv/bin/python --version
+### 예제: 30바이트에서 어떤 키가 사라질까?
+
+```text
+mini-redis> CONFIG SET maxmemory 30
+OK
+mini-redis> SET user:1 "Alice"
+OK
+mini-redis> SET user:2 "Bob"
+OK
+mini-redis> SET user:3 "Charlie"
+OK
+mini-redis> GET user:1
+(nil)
+mini-redis> INFO memory
+used_memory:22
+maxmemory:30
+evicted_keys:1
+mini-redis> KEYS
+1. "user:2"
+2. "user:3"
+mini-redis> EXPIRE user:2 0
+(integer) 1
+mini-redis> TTL user:2
+(integer) -2
+mini-redis> EXISTS user:2
+(integer) 0
+mini-redis> DBSIZE
+(integer) 1
+mini-redis> DEL user:3
+(integer) 1
+mini-redis> KEYS
+(empty array)
+mini-redis> quit
 ```
 
-아직 실행할 기능 코드가 없습니다. 실행 명령과 외부 의존성은 실제 구현 후 기록합니다.
+키는 각각 6바이트다. 세 항목을 넣으면 각각 11, 9, 13바이트로 합계 33바이트다. 가장 오래 사용하지 않은 `user:1`을 지우면 **22바이트**가 남는다. 세 번째 SET 전에 `GET user:1`을 한 번 실행하면 대신 `user:2`가 사라져 24바이트가 남는다. 마지막의 즉시 만료와 직접 삭제는 제거 횟수를 늘리지 않는다.
 
-## 준비 상태
-Python 3.14.3 가상환경을 준비했습니다. 해시맵·이중 연결 리스트·힙과 LRU·TTL은 직접 구현합니다.
-dict·set·collections로 핵심 자료구조를 대체하지 않으며 네트워크와 파일 영속성은 구현 범위에 포함하지 않습니다.
+### 예제: 덮어쓰기와 만료
+
+```text
+mini-redis> SET greeting "반가워요 친구들"
+OK
+mini-redis> EXPIRE greeting 60
+(integer) 1
+mini-redis> SET greeting "새 값"
+OK
+mini-redis> TTL greeting
+(integer) -1
+mini-redis> GET greeting
+"새 값"
+```
+
+만료 전에 덮어쓰면 이전 예약은 취소된다. `EXPIRE greeting 3`을 다시 입력하고 3초 이상 지난 뒤 `GET greeting`을 실행하면 `(nil)`이다.
+
+## 명령표
+
+| 입력 | 응답 / 효과 |
+| --- | --- |
+| `SET key value` | `OK`. 성공한 덮어쓰기는 이전 만료를 취소한다. |
+| `GET key` | `"값"` 또는 `(nil)`. 성공한 GET과 SET만 최근 사용 순서를 바꾼다. |
+| `DEL key` | 지웠으면 `(integer) 1`, 없으면 `(integer) 0`. |
+| `EXISTS key` | 존재하면 1, 없으면 0. 정수에는 `(integer)`가 붙는다. |
+| `DBSIZE` | 만료되지 않은 키 수. |
+| `KEYS` | 모든 키를 번호와 함께 나열한다. 순서는 보장하지 않으며, 비었으면 `(empty array)`. 패턴 인자는 없다. |
+| `CONFIG SET maxmemory bytes` | 0은 무제한(기본값). 양수로 제한을 줄이면 초과분을 즉시 제거한다. |
+| `INFO memory` | 현재 사용량, 제한, LRU 누적 제거 수. |
+| `EXPIRE key seconds` | 있으면 1, 없으면 0. 0 이하는 즉시 삭제, 양수는 기존 예약을 대체한다. |
+| `TTL key` | 없는 키는 -2, 기한이 없으면 -1, 아니면 남은 초를 내림한다. 1초 미만의 양수는 0이다. |
+
+정수 입력은 부호를 허용한 64비트 범위의 십진수다. 메모리 제한은 음수를 거부한다. 다음 오류를 낸 뒤에도 계속 입력할 수 있다.
+
+```text
+mini-redis> CONFIG SET maxmemory abc
+(error) ERR value is not an integer or out of range
+mini-redis> GET
+(error) ERR wrong number of arguments for 'GET' command
+mini-redis> HELLO
+(error) ERR unknown command 'HELLO'
+mini-redis> CONFIG SET maxmemory 3
+OK
+mini-redis> SET k 가
+(error) OOM command not allowed when used_memory > 'maxmemory'
+```
+
+## 자료구조와 정책
+
+- [해시맵](hash_map.py): 키의 UTF-8 바이트를 차례로 읽어 `h = (31 × h + byte) mod 2⁶⁴`를 계산한다. `h % 버킷 수`가 같은 키는 같은 버킷의 연결 리스트에서 원래 키를 비교한다. 예를 들어 `Aa`와 `BB`는 2112로 충돌하지만 서로 다른 값이 남는다. 적재율이 0.75를 **넘을 때만** 버킷을 두 배로 늘리고 다시 배치한다.
+- [이중 연결 리스트](doubly_linked_list.py): 버킷 체인과 LRU 순서에 각각 사용한다. LRU에서는 맨 앞이 가장 최근, 맨 뒤가 가장 오래된 키다. 해시맵에서 얻은 항목에 LRU 노드 참조가 있으므로 목록을 순회하지 않고 양쪽 이웃만 바꿔 앞으로 옮긴다.
+- [최소 힙](min_heap.py): `(만료 시각, 키)`를 부모가 자식보다 크지 않게 유지한다. 배열의 i번째 노드에서 부모는 `(i-1)//2`, 자식은 `2i+1`, `2i+2`다. 가장 이른 만료는 루트에 있다. 교환할 때 항목의 배열 위치도 갱신하므로 갱신·삭제 시 기존 예약을 찾아 헤매거나 남겨 두지 않는다.
+- [저장소](store.py): 명령마다 단조 시계의 현재 시각을 한 번 읽고, 기한이 된 루트가 남아 있는 동안 삭제한다. 유휴 중에는 별도 스레드가 없다. 모든 삭제는 해시맵·LRU·예약·사용량을 함께 정리한다. 용량 때문에 지운 경우에만 `evicted_keys`를 더한다.
+- [명령 처리](mini_redis.py): 입력을 분리하고 인자 수와 형식을 검사해 저장소를 호출한다. 예를 들어 `SET k 가`의 크기는 키 1바이트와 값 3바이트의 합이다. 개별 항목이 제한보다 크면 다른 키나 기존 값·TTL을 건드리지 않고 거부한다. 허용되면 기존 크기를 빼고 새 크기를 더한 뒤, 제한을 넘는 동안 LRU 꼬리부터 제거한다. 노드와 버킷 비용은 사용량에 넣지 않는다.
+
+### 비용
+
+n은 현재 키 수, b는 버킷 수, t는 만료 예약 수다. 아래는 문자열 길이와 응답 생성 비용을 제외한 자료구조 비용이다.
+
+| 연산 | 시간 |
+| --- | --- |
+| 이중 연결 리스트 양 끝 삽입·삭제, 참조한 노드 제거·이동 | O(1) |
+| 해시맵 조회·추가·삭제 | 평균 O(1), 충돌 집중 시 O(n). 추가는 확장 비용을 분산한 값이다. |
+| 버킷 확장 또는 KEYS 순회 | O(b + n) |
+| 최소 힙 루트 조회·크기 | O(1) |
+| 힙 삽입·루트 제거·지정 예약 취소 | O(log(t + 1)), 삽입은 배열 확장 비용을 분산한 값이다. |
+
+실제 해시 계산은 키 바이트 수에 비례한다. 저장 크기 산정은 키와 값의 바이트 수에 비례한다. 만료나 LRU로 여러 키를 지우면 각 삭제 비용이 더해진다. LRU **순서 변경**은 O(1)이지만 타이머가 있는 키를 삭제하면 힙 정리 비용도 든다. 해시 테이블과 힙 배열은 확장 후 자동으로 줄이지 않는다.
+
+## 검증
+
+```sh
+python3 -B -m unittest discover -s tests -v
+```
+
+- [자료구조 검사](tests/test_structures.py): 양방향 연결, 충돌·확장, 힙의 임의 위치 삭제와 정렬 순서.
+- [명령 검사](tests/test_mini_redis.py): 가짜 시계로 기한 1나노초 전과 정확한 기한, 덮어쓰기·재등록, UTF-8 메모리, LRU, OOM의 상태 보존을 확인한다.
+- [REPL 검사](tests/test_repl.py): 실제 실행 파일에 입력을 보내 프롬프트·오류 복구·종료·세션 분리를 확인한다.
+
+필수 기능만 구현했다. 실제 Redis 서버의 통신 프로토콜, 영속화, 복합 자료형, 선택 과제는 지원하지 않는다.

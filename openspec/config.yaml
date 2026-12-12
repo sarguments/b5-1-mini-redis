@@ -1,0 +1,5 @@
+schema: spec-driven
+context: |
+  B5-1 Mini Redis, Python 3.8+, 표준 라이브러리만 사용.
+  해시맵 · 이중 연결 리스트 · 최소 힙은 별도 모듈에 직접 작성.
+  내장 매핑/집합 및 collections 금지. 로컬 REPL 전용, 영속화와 네트워크 제외.
