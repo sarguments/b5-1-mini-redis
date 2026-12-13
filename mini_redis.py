@@ -1,4 +1,4 @@
-"""Python 3.8+ 로컬 Mini Redis. python3 mini_redis.py 로 실행한다."""
+"""Python 3.8+ 로컬 Mini Redis. python3 mini_redis.py 로 실행한다"""
 
 from time import monotonic_ns
 
@@ -10,7 +10,7 @@ OOM = "(error) OOM command not allowed when used_memory > 'maxmemory'"
 
 
 def tokens(line):
-    """공백으로 구분하되 큰따옴표 안의 공백과 이스케이프한 따옴표·역슬래시를 보존한다."""
+    """공백으로 구분하되 큰따옴표 안의 공백과 이스케이프한 따옴표·역슬래시를 보존한다"""
     i = 0
     n = len(line)
     buffer = None
@@ -42,7 +42,7 @@ def tokens(line):
 
 
 def parse_integer(text):
-    """부호를 제외한 ASCII 십진수만 허용하고 64비트 정수 범위를 확인한다."""
+    """부호를 제외한 ASCII 십진수만 허용하고 64비트 정수 범위를 확인한다"""
     digits = text[1:] if text.startswith(("+", "-")) else text
     if not digits.isascii() or not digits.isdecimal():
         return None
@@ -56,16 +56,17 @@ def parse_integer(text):
 
 
 def quoted(text):
-    """GET과 KEYS의 문자열 표현을 통일한다."""
+    """GET과 KEYS의 문자열 표현을 통일한다"""
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def integer(value):
+    """정수 결과에 공통 응답 표시를 붙인다"""
     return f"(integer) {int(value)}"
 
 
 def command_length(cmd):
-    """명령어 자체를 포함한 전체 토큰 수. 알 수 없는 명령은 None이다."""
+    """명령어 자체를 포함한 전체 토큰 수. 알 수 없는 명령은 None이다"""
     if cmd in ("DBSIZE", "KEYS"):
         return 1
     if cmd in ("GET", "DEL", "EXISTS", "INFO", "TTL"):
@@ -78,7 +79,7 @@ def command_length(cmd):
 
 
 def memory_reply(db, cmd, parts):
-    """CONFIG SET maxmemory와 INFO memory의 하위 명령을 확인하고 처리한다."""
+    """CONFIG SET maxmemory와 INFO memory의 하위 명령을 확인하고 처리한다"""
     if cmd == "CONFIG":
         if parts[1].upper() != "SET" or parts[2].upper() != "MAXMEMORY":
             return "(error) ERR expected CONFIG SET maxmemory bytes"
@@ -97,14 +98,15 @@ def memory_reply(db, cmd, parts):
 
 
 class MiniRedis:
-    """한 세션의 저장소와 단조 시계를 소유하며 한 줄에 한 번만 시각을 읽는다."""
+    """한 세션의 저장소와 단조 시계를 소유하며 한 줄에 한 번만 시각을 읽는다"""
 
     def __init__(self, clock_ns=monotonic_ns):
+        """한 세션에서 사용할 저장소와 시간 읽기 함수를 준비한다"""
         self.store = Store()
         self.clock_ns = clock_ns
 
     def execute(self, line):
-        """문자열 응답을 반환한다. 빈 줄에는 응답하지 않는다."""
+        """문자열 응답을 반환한다. 빈 줄에는 응답하지 않는다"""
         try:
             parts = tuple(tokens(line))
         except ValueError:
@@ -149,7 +151,7 @@ class MiniRedis:
 
 
 def main():
-    """종료 명령이나 입력 종료까지 동일한 세션에서 명령을 실행한다."""
+    """종료 명령이나 입력 종료까지 동일한 세션에서 명령을 실행한다"""
     app = MiniRedis()
     while True:
         try:

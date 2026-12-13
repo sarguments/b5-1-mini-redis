@@ -1,12 +1,13 @@
-"""문자열 키를 이중 연결 리스트 체인에 저장하는 해시맵."""
+"""문자열 키를 이중 연결 리스트 체인에 저장하는 해시맵"""
 
 from doubly_linked_list import DoublyLinkedList
 
 
 class HashMap:
-    """키가 같으면 값을 대체하며, 적재율이 3/4을 넘으면 버킷을 두 배로 늘린다."""
+    """키가 같으면 값을 대체하며, 적재율이 3/4을 넘으면 버킷을 두 배로 늘린다"""
 
     def __init__(self, capacity=8):
+        """양수인 버킷 수를 받아 빈 연결 리스트들로 해시맵을 만든다"""
         if capacity < 1:
             raise ValueError("capacity must be positive")
         self._buckets = [DoublyLinkedList() for _ in range(capacity)]
@@ -14,21 +15,23 @@ class HashMap:
 
     @property
     def capacity(self):
+        """현재 할당된 버킷 수를 반환한다"""
         return len(self._buckets)
 
     @staticmethod
     def _hash(key):
-        """UTF-8 바이트를 31진법으로 누산하고 하위 64비트만 사용한다."""
+        """UTF-8 바이트를 31진법으로 누산하고 하위 64비트만 사용한다"""
         code = 0
         for byte in key.encode("utf-8"):
             code = (code * 31 + byte) & 0xFFFFFFFFFFFFFFFF
         return code
 
     def _bucket(self, key):
+        """키의 해시를 버킷 수로 나눈 나머지로 해당 버킷을 고른다"""
         return self._buckets[self._hash(key) % self.capacity]
 
     def _find(self, key):
-        """해시 충돌은 버킷 안에서 원래 키를 비교해 해결한다."""
+        """해시 충돌은 버킷 안에서 원래 키를 비교해 해결한다"""
         chain = self._bucket(key)
         node = chain.head
         while node is not None and node.data[0] != key:
@@ -36,6 +39,7 @@ class HashMap:
         return chain, node
 
     def put(self, key, value):
+        """같은 키의 값은 교체하고 새 키는 추가한다. 삽입 후 적재율이 3/4을 넘으면 확장한다"""
         chain, node = self._find(key)
         if node is not None:
             node.data = (key, value)
@@ -46,7 +50,7 @@ class HashMap:
             self._resize()
 
     def _resize(self):
-        """키는 이미 유일하므로 중복 확인 없이 새 버킷에 옮긴다."""
+        """키는 이미 유일하므로 중복 확인 없이 새 버킷에 옮긴다"""
         old = self._buckets
         self._buckets = [DoublyLinkedList() for _ in range(2 * len(old))]
         for chain in old:
@@ -55,14 +59,17 @@ class HashMap:
                 self._bucket(pair[0]).insert_front(pair)
 
     def get(self, key):
+        """키에 저장한 값을 반환한다. 키가 없으면 None이다"""
         _, node = self._find(key)
         return node.data[1] if node is not None else None
 
     def contains(self, key):
+        """값에 관계없이 키가 실제로 있는지 확인한다"""
         _, node = self._find(key)
         return node is not None
 
     def remove(self, key):
+        """키를 제거하고 기존 값을 반환한다. 없으면 None이다"""
         chain, node = self._find(key)
         if node is None:
             return None
@@ -70,7 +77,7 @@ class HashMap:
         return chain.remove_node(node)[1]
 
     def keys(self):
-        """해시 테이블에 남은 키를 순서 보장 없이 한 번씩 돌려준다."""
+        """해시 테이블에 남은 키를 순서 보장 없이 한 번씩 돌려준다"""
         result = [None] * self._size
         i = 0
         for chain in self._buckets:
@@ -82,4 +89,5 @@ class HashMap:
         return result
 
     def size(self):
+        """버킷 수가 아닌 실제 저장된 키 개수를 반환한다"""
         return self._size
