@@ -53,6 +53,7 @@ class Store:
         """만료 시각이 현재 시각과 같거나 앞선 키를 지운다. 가장 이른 만료 시각도 아직 남아 있으면 멈춘다"""
         while self.timers.size():
             deadline, key = self.timers.peek()
+            # 최소 힙의 맨 앞이 아직 유효하면 나머지 예약도 모두 미래다.
             if deadline > now:
                 break
             self.delete(key)
@@ -91,6 +92,7 @@ class Store:
         entry = self.entries.get(key)
         if entry is None:
             return None
+        # 해시맵에서 찾은 항목이 이중 연결 리스트의 노드를 가리킨다. 키를 다시 찾지 않고 앞뒤 연결만 바꾼다.
         self.recent.move_to_front(entry.node)
         return entry.value
 

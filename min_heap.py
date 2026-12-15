@@ -32,6 +32,7 @@ class MinHeap:
         """항목 두 개를 바꾸고 양쪽 위치 참조도 함께 갱신한다"""
         items = self._items
         items[i], items[j] = items[j], items[i]
+        # 저장소가 예약 객체를 계속 들고 있으므로 위치도 갱신해야 다음 EXPIRE가 올바른 예약을 취소한다.
         items[i].index, items[j].index = i, j
 
     def _heapify_up(self, i):

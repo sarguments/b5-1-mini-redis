@@ -33,6 +33,7 @@ class HashMap:
     def _find(self, key):
         """해시 충돌은 버킷 안에서 원래 키를 비교해 해결한다"""
         chain = self._bucket(key)
+        # Aa와 BB는 해시가 모두 2112다. 같은 버킷에서도 원래 키가 일치하는 노드까지 따라가야 한다.
         node = chain.head
         while node is not None and node.data[0] != key:
             node = node.next
