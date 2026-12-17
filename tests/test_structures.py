@@ -57,6 +57,10 @@ class ListTests(unittest.TestCase):
         self.assertEqual(line.remove_node(node), "live")
         with self.assertRaises(ValueError):
             line.move_to_front(node)
+        self.assertIs(other.attach_front(node), node)
+        self.assertIs(other.head, node)
+        with self.assertRaises(ValueError):
+            line.attach_front(node)
 
 
 class HashMapTests(unittest.TestCase):
@@ -103,6 +107,21 @@ class HashMapTests(unittest.TestCase):
         self.assertEqual(sorted(table.keys()), sorted(expected))
         for key in ("Aa", "BB", "한글", ""):
             self.assertEqual(table.get(key), key)
+
+    def test_resize_and_removal_reuse_chain_nodes(self):
+        table = HashMap(4)
+        table.put("a", 1)
+        moved = table._find("a")[1]
+        for key in ("b", "c", "d"):
+            table.put(key, key)
+        self.assertEqual(table.capacity, 8)
+        self.assertIs(table._find("a")[1], moved)
+        self.assertEqual(table.remove("a"), 1)
+        self.assertIsNone(moved.data)
+        table.put("e", 5)
+        self.assertIs(table._find("e")[1], moved)
+        self.assertEqual(table.get("e"), 5)
+        self.assertFalse(table.contains("a"))
 
 
 class HeapTests(unittest.TestCase):

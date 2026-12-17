@@ -4,7 +4,8 @@ from doubly_linked_list import DoublyLinkedList
 
 
 class HashMap:
-    """키가 같으면 값을 대체하며, 적재율이 3/4을 넘으면 버킷을 두 배로 늘린다"""
+    """키가 같으면 값을 대체하며, 적재율이 3/4을 넘으면 버킷을 두 배로 늘린다.
+    삭제한 체인 노드는 예비 목록에 두었다가 다음 삽입에 다시 쓰고, 확장 때는 노드를 그대로 옮긴다"""
 
     def __init__(self, capacity=8):
         """양수인 버킷 수를 받아 빈 연결 리스트들로 해시맵을 만든다"""
@@ -12,6 +13,9 @@ class HashMap:
             raise ValueError("capacity must be positive")
         self._buckets = [DoublyLinkedList() for _ in range(capacity)]
         self._size = 0
+        # 삭제한 노드를 next로 잇는 단방향 예비 목록. 개수는 버킷 수까지만 보관한다.
+        self._spare = None
+        self._spare_count = 0
 
     @property
     def capacity(self):
@@ -45,19 +49,26 @@ class HashMap:
         if node is not None:
             node.data = (key, value)
             return
-        chain.insert_front((key, value))
+        if self._spare is not None:
+            node, self._spare = self._spare, self._spare.next
+            self._spare_count -= 1
+            node.data = (key, value)
+            chain.attach_front(node)
+        else:
+            chain.insert_front((key, value))
         self._size += 1
         if 4 * self._size > 3 * self.capacity:
             self._resize()
 
     def _resize(self):
-        """키는 이미 유일하므로 중복 확인 없이 새 버킷에 옮긴다"""
+        """키는 이미 유일하므로 중복 확인 없이 기존 노드를 떼어 새 버킷에 그대로 붙인다"""
         old = self._buckets
         self._buckets = [DoublyLinkedList() for _ in range(2 * len(old))]
         for chain in old:
             while chain.head is not None:
-                pair = chain.remove_front()
-                self._bucket(pair[0]).insert_front(pair)
+                node = chain.head
+                chain.remove_node(node)
+                self._bucket(node.data[0]).attach_front(node)
 
     def get(self, key):
         """키에 저장한 값을 반환한다. 키가 없으면 None이다"""
@@ -75,7 +86,13 @@ class HashMap:
         if node is None:
             return None
         self._size -= 1
-        return chain.remove_node(node)[1]
+        value = chain.remove_node(node)[1]
+        if self._spare_count < self.capacity:
+            node.data = None
+            node.next = self._spare
+            self._spare = node
+            self._spare_count += 1
+        return value
 
     def keys(self):
         """해시 테이블에 남은 키를 순서 보장 없이 한 번씩 돌려준다"""

@@ -39,6 +39,13 @@ class DoublyLinkedList:
         """맨 앞에 데이터를 넣고 새 노드의 참조를 반환한다"""
         return self._link(None, Node(data, self), self.head)
 
+    def attach_front(self, node):
+        """리스트에서 떼어 둔 노드를 그대로 맨 앞에 붙인다. 이미 다른 리스트에 있으면 ValueError다"""
+        if node._owner is not None:
+            raise ValueError("node already belongs to a list")
+        node._owner = self
+        return self._link(None, node, self.head)
+
     def insert_back(self, data):
         """맨 뒤에 데이터를 넣고 새 노드의 참조를 반환한다"""
         return self._link(self.tail, Node(data, self), None)
